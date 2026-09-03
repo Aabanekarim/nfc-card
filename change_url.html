@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Change Instagram URL</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+            background: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 400px;
+            background: white;
+            padding: 40px 25px;
+            border-radius: 25px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #222;
+            margin-bottom: 24px;
+        }
+
+        #names {
+            list-style: none;
+        }
+
+        #names li {
+            padding: 14px;
+            margin-bottom: 10px;
+            background: #f5f5f5;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: bold;
+            color: #222;
+            cursor: pointer;
+        }
+
+        #names li:hover:not(.error),
+        #names li.selected {
+            background: #E1306C;
+            color: white;
+        }
+
+        .error {
+            color: #c1121f;
+            font-size: 14px;
+            line-height: 1.4;
+            cursor: default;
+        }
+
+        #url-box {
+            display: none;
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        #url-box label {
+            display: block;
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        #url-box input {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            font-size: 15px;
+            background: #fafafa;
+            margin-bottom: 12px;
+        }
+
+        .button {
+            display: block;
+            width: 100%;
+            padding: 16px;
+            background: #E1306C;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        #status {
+            margin-top: 12px;
+            font-size: 14px;
+            text-align: center;
+            min-height: 20px;
+        }
+
+        .ok {
+            color: #0a7a32;
+        }
+
+        details {
+            margin-bottom: 18px;
+            font-size: 13px;
+            color: #666;
+            text-align: left;
+        }
+
+        details p {
+            margin: 10px 0;
+            line-height: 1.4;
+        }
+
+        details a {
+            color: #E1306C;
+        }
+
+        details input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Names</h1>
+
+        <details id="token-box">
+            <summary>GitHub token (once on this browser)</summary>
+            <p>
+                Use a <b>classic</b> token (not fine-grained unless you set Contents write).
+                Open
+                <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">github.com/settings/tokens/new</a>,
+                name it, tick <b>repo</b> (or <b>public_repo</b> if the repo is public), generate, then paste it here.
+                Fine-grained tokens need repository <b>nfc-card</b> and permission <b>Contents: Read and write</b>.
+            </p>
+            <input id="token" type="password" placeholder="ghp_... or github_pat_..." autocomplete="off">
+        </details>
+
+        <ul id="names">
+            <li>Loading...</li>
+        </ul>
+
+        <div id="url-box">
+            <label for="url" id="url-label">New Instagram URL</label>
+            <input id="url" type="url" placeholder="https://www.instagram.com/...">
+            <button class="button" id="save" type="button">Save and publish</button>
+            <p id="status"></p>
+        </div>
+    </div>
+
+    <script>
+        var list = document.getElementById("names");
+        var urlBox = document.getElementById("url-box");
+        var urlInput = document.getElementById("url");
+        var urlLabel = document.getElementById("url-label");
+        var saveBtn = document.getElementById("save");
+        var statusEl = document.getElementById("status");
+        var tokenInput = document.getElementById("token");
+        var tokenBox = document.getElementById("token-box");
+        var profilesData = {};
+        var selectedName = "";
+        var REPO = "Aabanekarim/nfc-card";
+        var FILE = "profiles.json";
+        var BRANCH = "main";
+        var TOKEN_KEY = "nfc-github-token";
+        var urls = [
+            "./profiles.json",
+            "https://aabanekarim.github.io/nfc-card/profiles.json",
+            "https://cdn.jsdelivr.net/gh/Aabanekarim/nfc-card@main/profiles.json"
+        ];
+
+        function showError(message) {
+            list.innerHTML = "";
+            var item = document.createElement("li");
+            item.className = "error";
+            item.textContent = message;
+            list.appendChild(item);
+        }
+
+        function showNames(profiles) {
+            profilesData = profiles;
+            var names = Object.keys(profiles);
+            list.innerHTML = "";
+            if (!names.length) {
+                showError("profiles.json has no names.");
+                return;
+            }
+            names.forEach(function (name) {
+                var item = document.createElement("li");
+                item.textContent = name;
+                item.addEventListener("click", function () {
+                    var items = list.querySelectorAll("li");
+                    items.forEach(function (li) {
+                        li.classList.remove("selected");
+                    });
+                    item.classList.add("selected");
+                    selectedName = name;
+                    urlLabel.textContent = "New Instagram URL for " + name;
+                    urlInput.value = profilesData[name].insta || "";
+                    statusEl.textContent = "";
+                    statusEl.className = "";
+                    urlBox.style.display = "block";
+                    urlInput.focus();
+                });
+                list.appendChild(item);
+            });
+        }
+
+        function loadFrom(index) {
+            if (index >= urls.length) {
+                showError("Could not load profiles.json. Open this page from GitHub Pages, not by double-clicking the file.");
+                return;
+            }
+
+            fetch(urls[index])
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("not found");
+                    }
+                    return response.json();
+                })
+                .then(showNames)
+                .catch(function () {
+                    loadFrom(index + 1);
+                });
+        }
+
+        loadFrom(0);
+
+        tokenInput.value = localStorage.getItem(TOKEN_KEY) || "";
+        tokenBox.open = !tokenInput.value;
+
+        function token() {
+            return (tokenInput.value || localStorage.getItem(TOKEN_KEY) || "").trim();
+        }
+
+        function authHeaders() {
+            var headers = { Accept: "application/vnd.github+json" };
+            var t = token();
+            if (t) {
+                headers.Authorization = "Bearer " + t;
+            }
+            return headers;
+        }
+
+        function toBase64(text) {
+            return btoa(unescape(encodeURIComponent(text)));
+        }
+
+        function fromBase64(text) {
+            return decodeURIComponent(escape(atob(text.replace(/\n/g, ""))));
+        }
+
+        function explainGitHubError(message) {
+            if (message && message.indexOf("Resource not accessible by personal access token") !== -1) {
+                return "This token cannot edit the repo. Create a new classic token and enable repo (or public_repo). If you use a fine-grained token, set Contents to Read and write on nfc-card, then paste the new token.";
+            }
+            return message || "GitHub rejected the update.";
+        }
+
+        function setStatus(text, kind) {
+            statusEl.textContent = text;
+            statusEl.className = kind || "";
+        }
+
+        saveBtn.addEventListener("click", function () {
+            var newUrl = urlInput.value.trim();
+            var t = token();
+
+            if (!selectedName) {
+                setStatus("Choose a name first.", "error");
+                return;
+            }
+            if (!newUrl) {
+                setStatus("Paste the new Instagram URL.", "error");
+                return;
+            }
+            if (!t) {
+                tokenBox.open = true;
+                setStatus("Paste a GitHub token once, then click Save again.", "error");
+                return;
+            }
+
+            localStorage.setItem(TOKEN_KEY, t);
+            saveBtn.disabled = true;
+            setStatus("Publishing to GitHub...", "");
+
+            fetch(
+                "https://api.github.com/repos/" + REPO + "/contents/" + FILE + "?ref=" + BRANCH,
+                { headers: authHeaders() }
+            )
+                .then(function (res) {
+                    if (!res.ok) {
+                        throw new Error("Could not read profiles.json on GitHub. Check the token.");
+                    }
+                    return res.json();
+                })
+                .then(function (file) {
+                    var latest = JSON.parse(fromBase64(file.content));
+                    if (!latest[selectedName]) {
+                        latest[selectedName] = {};
+                    }
+                    latest[selectedName].insta = newUrl;
+                    profilesData = latest;
+                    return fetch(
+                        "https://api.github.com/repos/" + REPO + "/contents/" + FILE,
+                        {
+                            method: "PUT",
+                            headers: Object.assign(authHeaders(), {
+                                "Content-Type": "application/json"
+                            }),
+                            body: JSON.stringify({
+                                message: "Update Instagram URL for " + selectedName,
+                                content: toBase64(JSON.stringify(latest, null, 2) + "\n"),
+                                sha: file.sha,
+                                branch: BRANCH
+                            })
+                        }
+                    );
+                })
+                .then(function (res) {
+                    return res.json().then(function (data) {
+                        if (!res.ok) {
+                            throw new Error(explainGitHubError(data.message));
+                        }
+                        return data;
+                    });
+                })
+                .then(function () {
+                    setStatus("Published. NFC pages will use the new URL in about a minute.", "ok");
+                })
+                .catch(function (err) {
+                    setStatus(err.message, "error");
+                })
+                .then(function () {
+                    saveBtn.disabled = false;
+                });
+        });
+    </script>
+</body>
+</html>
